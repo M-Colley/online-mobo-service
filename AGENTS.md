@@ -132,13 +132,14 @@ observations) exist. The app cannot read `users/`; its current source stops afte
 the fixed 17-map deck and does not consume `isFinalRound`. The service retains
 that proposal field for compatible consumers. `N_TOTAL` must match that deck.
 
-Current source alignment (2026-10-24): questionnaire v2 uses reversed cognitive
-load 1–21 plus clarity, likability and comfort 1–5. `study_contract.py` validates
-the raw answers and normalized score before training. Legacy questionnaire
-rounds count but are excluded from the current GP; the exporter preserves their
-answers and R analyzes versions separately. `schemaVersion: 2` is independent
-of `questionnaireVersion: 2`. The remote expert seed is unchanged; the app's
-maximum-intensity defaults apply to local practice only.
+Current source alignment (2026-10-24; baseline updated 2026-11-20): questionnaire
+v2 uses reversed cognitive load 1–21 plus clarity, likability and comfort 1–5.
+`study_contract.py` validates the raw answers and normalized score before
+training. Legacy questionnaire rounds count but are excluded from the current GP;
+the exporter preserves their answers and R analyzes versions separately.
+`schemaVersion: 2` is independent of `questionnaireVersion: 2`. `SEED_DESIGN`
+now matches MultiNav's 14 practice profiles directly (`SPACE_VERSION =
+"v4-knobs-2026-11"`).
 
 ## Traps
 
@@ -221,9 +222,6 @@ Burst semantics were confirmed 2026-09-11 (see Traps).
   clipped speed (5–90 seconds), zero without a target touch; subjective v2 is
   the equally weighted normalized questionnaire. There is no automatic recall
   timeout or recall metric; those need a protocol decision before implementation.
-- Could the four cues seeded at `sharpness 1.0` (`start`, `end`,
-  `onRouteSidewalk`, `onRouteCrosswalk`) be seeded at ~0.85 to give the
-  sharpness knob headroom? (asked, unanswered)
 - Can the questionnaire produce a per-cue rating? Not asked yet. It is the
   highest-value question left — it would turn one round into up to 14
   observations and make per-cue personalization defensible.

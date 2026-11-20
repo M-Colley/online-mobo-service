@@ -31,7 +31,8 @@ Burst semantics (confirmed by the app team, 2026-09-11):
   pulseCount  — number of pulses INSIDE that burst (int, 1 .. 120), so the
                 pulse rate is pulseCount / onDuration Hz, capped at 120 Hz —
                 which is exactly what the rules' `pulseCount <= onDuration*120`
-                encodes. All 14 seed cues sit at exactly 40, 60 or 120 Hz.
+                encodes. The seed uses single-pulse clicks (1 pulse in 0.04 or
+                0.09 s), `turn` at 60 Hz, and seven sustained cues at 120 Hz.
   offDuration — silence before the burst repeats, in seconds (0.01 .. 2.0)
   intensity, sharpness — Core Haptics CHHapticEvent parameters, 0 .. 1
 
@@ -44,8 +45,8 @@ over 70 inputs fits 70 lengthscales from 17 points, so the posterior is the
 prior and qLogNEHVI degenerates to quasi-random search.
 
 So we optimise **four integer JND offsets from the app team's own seed design**
-(SEED_DESIGN below, copied verbatim from the live parameterValues doc). Knobs
-all zero == the seed, so the expert design is reachable exactly and is the worst
+(SEED_DESIGN below, matching MultiNav's 14 practice profiles). Knobs all
+zero == the seed, so the expert design is reachable exactly and is the worst
 case, not a lucky draw. expand() turns a knob vector into all 70 numbers.
 
 Intensity, rate and burst length are scaled MULTIPLICATIVELY, which preserves the
@@ -54,12 +55,13 @@ absolute per-cue values does not (at low settings the 14 cues would collapse ont
 one intensity and the navigation signal would be destroyed).
 
 Sharpness is the exception and is ADDITIVE, because it is a bounded 0-1 timbre
-control with seed values at 0.15-1.0 that a multiplicative step cannot move
-sensibly. Additive means it CLIPS, and clipping does collapse contrast: at
-gainSharpness = -3 ten of the fourteen cues hit 0.0 and the seed's five distinct
-sharpness values become two. That is a real (documented, measured) limitation of
-this knob, not of the other three — and it is why the sharpness step is flagged
-as a placeholder pending the pilot rather than treated as settled.
+control with seed values at 0.25 (`turn`) and 0.50 (the other 13 cues) that a
+multiplicative step cannot move sensibly across [0, 1]. Additive means it CLIPS
+at the ends, and clipping does collapse contrast: at gainSharpness = -3 all
+fourteen cues hit 0.0 and the seed's two distinct sharpness values become one
+(and at +3 the thirteen 0.50 cues hit 1.0). That is a real (documented, measured)
+limitation of this knob, not of the other three — and it is why the sharpness
+step is flagged as a placeholder pending the pilot rather than treated as settled.
 
 How JNDs are encoded now
 ------------------------
@@ -83,9 +85,10 @@ what they are for.
   gainBurstLength  x 1.25 per step  (placeholder — see the comment on the knob)
 
 Two knobs are not perceptually independent at the ceiling: the rules cap
-pulseCount at 120 absolutely, so for the four cues seeded at 120 Hz the rate knob
-cannot go up at all, and lengthening the burst lowers their realised rate. Expect
-gainRate and gainBurstLength to trade off for those cues.
+pulseCount at 120 absolutely, so for the seven cues seeded at 120 Hz the rate
+knob cannot go up at all (and the six single-pulse cues stay at 1 pulse unless
+burst length also grows), while lengthening the burst above 1.0 s lowers those
+cues' realised rate. Expect gainRate and gainBurstLength to trade off there.
 
 Hard constraints
 ----------------
@@ -116,7 +119,7 @@ SCHEMA_VERSION = 2                 # rules: interventionResults.schemaVersion ==
 HAPTIC_MODE = "burst"              # rules: interventionResults.hapticMode == 'burst'
 WIRE_PHASE = "exploration"         # rules PIN the result doc's phase to this literal
 MAX_ROUND_NUMBER = 17              # current app + local rules: 1 <= roundNumber <= 17
-SPACE_VERSION = "v3-knobs-2026-09"  # stamped on every proposal; refuse to mix versions
+SPACE_VERSION = "v4-knobs-2026-11"  # stamped on every proposal; refuse to mix versions
 
 # The 14 navigation cues, exactly the key set validHaptics() requires.
 CUES = (
@@ -135,25 +138,25 @@ DURATION_MIN, DURATION_MAX = 0.01, 2.0
 MAX_PULSE_RATE_HZ = 120.0          # rules: pulseCount <= onDuration * 120
 
 # ── The app team's seed design ───────────────────────────────────────────────
-# Copied verbatim from parameterValues/XmNWlxIjB4sGrle1ehBk (pid 101,
-# candidateId "101-round-01-seed-20260909T171125Z", written 2026-09-09).
-# This is the study's expert baseline AND the origin of the search space:
-# expand() with all knobs zero reproduces it exactly (asserted in _validate()).
+# Exact 14-cue haptic profiles used by MultiNav during practice (adopted as the
+# MOBO baseline 2026-11-20). This is the study's expert baseline AND the origin
+# of the search space: expand() with all knobs zero reproduces it exactly
+# (asserted in _validate()).
 SEED_DESIGN: dict[str, dict] = {
-    "start":                {"intensity": 0.75, "sharpness": 1.00, "pulseCount": 10,  "onDuration": 0.25, "offDuration": 0.50},
+    "start":                {"intensity": 1.00, "sharpness": 0.50, "pulseCount": 1,   "onDuration": 0.04, "offDuration": 0.06},
+    "end":                  {"intensity": 1.00, "sharpness": 0.50, "pulseCount": 1,   "onDuration": 0.04, "offDuration": 0.06},
     "onRoute":              {"intensity": 1.00, "sharpness": 0.50, "pulseCount": 120, "onDuration": 1.00, "offDuration": 0.01},
-    "offRoute":             {"intensity": 0.25, "sharpness": 0.25, "pulseCount": 120, "onDuration": 1.00, "offDuration": 0.01},
-    "onRouteIntersection":  {"intensity": 0.75, "sharpness": 0.25, "pulseCount": 15,  "onDuration": 0.25, "offDuration": 0.05},
-    "offRouteIntersection": {"intensity": 0.75, "sharpness": 0.25, "pulseCount": 120, "onDuration": 1.00, "offDuration": 0.01},
-    "landmark":             {"intensity": 1.00, "sharpness": 0.15, "pulseCount": 60,  "onDuration": 1.00, "offDuration": 0.01},
-    "end":                  {"intensity": 0.75, "sharpness": 1.00, "pulseCount": 120, "onDuration": 1.00, "offDuration": 0.01},
-    "street":               {"intensity": 0.33, "sharpness": 0.33, "pulseCount": 60,  "onDuration": 1.00, "offDuration": 0.15},
-    "onRouteSidewalk":      {"intensity": 0.75, "sharpness": 1.00, "pulseCount": 60,  "onDuration": 1.00, "offDuration": 0.01},
-    "offRouteSidewalk":     {"intensity": 0.25, "sharpness": 0.25, "pulseCount": 60,  "onDuration": 1.00, "offDuration": 0.01},
-    "onRouteCrosswalk":     {"intensity": 0.75, "sharpness": 1.00, "pulseCount": 60,  "onDuration": 1.00, "offDuration": 0.01},
-    "offRouteCrosswalk":    {"intensity": 0.25, "sharpness": 0.25, "pulseCount": 60,  "onDuration": 1.00, "offDuration": 0.01},
+    "offRoute":             {"intensity": 0.50, "sharpness": 0.50, "pulseCount": 120, "onDuration": 1.00, "offDuration": 0.01},
+    "onRouteIntersection":  {"intensity": 1.00, "sharpness": 0.50, "pulseCount": 1,   "onDuration": 0.04, "offDuration": 0.01},
+    "offRouteIntersection": {"intensity": 0.50, "sharpness": 0.50, "pulseCount": 1,   "onDuration": 0.04, "offDuration": 0.01},
+    "street":               {"intensity": 0.25, "sharpness": 0.50, "pulseCount": 120, "onDuration": 1.00, "offDuration": 0.01},
+    "onRouteSidewalk":      {"intensity": 1.00, "sharpness": 0.50, "pulseCount": 120, "onDuration": 1.00, "offDuration": 0.01},
+    "offRouteSidewalk":     {"intensity": 0.50, "sharpness": 0.50, "pulseCount": 120, "onDuration": 1.00, "offDuration": 0.01},
+    "onRouteCrosswalk":     {"intensity": 1.00, "sharpness": 0.50, "pulseCount": 120, "onDuration": 1.00, "offDuration": 0.01},
+    "offRouteCrosswalk":    {"intensity": 0.50, "sharpness": 0.50, "pulseCount": 120, "onDuration": 1.00, "offDuration": 0.01},
+    "intersectionCenter":   {"intensity": 1.00, "sharpness": 0.50, "pulseCount": 1,   "onDuration": 0.09, "offDuration": 0.01},
+    "landmark":             {"intensity": 1.00, "sharpness": 0.50, "pulseCount": 1,   "onDuration": 0.09, "offDuration": 0.01},
     "turn":                 {"intensity": 0.25, "sharpness": 0.25, "pulseCount": 60,  "onDuration": 1.00, "offDuration": 0.01},
-    "intersectionCenter":   {"intensity": 0.25, "sharpness": 0.25, "pulseCount": 60,  "onDuration": 1.00, "offDuration": 0.01},
 }
 
 
@@ -257,20 +260,22 @@ CONT_PARAMS: list[ContinuousParam] = [
     # (finer, never coarser, than the truth) until the pilot measures it on THIS
     # device and body site; widening the step to ~1.20 would buy ~3 more usable
     # levels.  # TODO confirm in the pilot
-    # Range -6..+2: the seed already puts four cues at intensity 1.0, so upward
+    # Range -6..+2: the seed already puts eight cues at intensity 1.0, so upward
     # headroom is small and the useful direction is down.
     ContinuousParam("gainIntensity", list_grid(range(-6, 3)), round_ndigits=0),
 
     # Timbre, additive in the app's 0-1 sharpness units. NO psychophysical basis
     # for the 0.20 step — inherited placeholder.  # TODO set after the pilot
-    # NB four seed cues sit at sharpness 1.0, so ~1/3 of cue-cells clip upward;
-    # the app team could give this knob headroom by seeding those nearer 0.85.
+    # Thirteen seed cues sit at sharpness 0.50 and `turn` sits at 0.25, so +1..+2
+    # move all 14 cues without clipping; +3 clips the 0.50 cues at 1.0, and -3
+    # clips all 14 cues at 0.0.
     ContinuousParam("gainSharpness", list_grid(range(-3, 4)), round_ndigits=0),
 
     # Pulse rate (pulseCount / onDuration), in rate JNDs. Weber 1.20 is the
-    # figure this repo used for the old `interval` parameter. Range -8..+2: the
-    # seed rates are 40/60/120 Hz and 120 Hz is the rules' hard ceiling, so
-    # again the useful direction is down (towards countable pulses).
+    # figure this repo used for the old `interval` parameter. Range -8..+2: seven
+    # seed cues sit at the 120 Hz ceiling, six are single-pulse clicks (1 pulse in
+    # 0.04 or 0.09 s), and `turn` sits at 60 Hz, so upward steps mostly move `turn`
+    # while the useful global direction is down (towards countable pulses).
     ContinuousParam("gainRate", list_grid(range(-8, 3)), round_ndigits=0),
 
     # Burst length (onDuration), multiplicative. The old absolute 0.240 s step

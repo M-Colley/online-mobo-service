@@ -28,7 +28,7 @@ in the command above guarantees the current name for fresh checkouts.
 See the optimizer converge on a simulated participant in two commands:
 
 ```bash
-pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cpu
+pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements.txt
 python simulate.py     # full 17-round loop: anchor → Sobol → MOBO → re-test, HV rising
 ```
@@ -128,7 +128,7 @@ created by an admin, not by the app.
 | `inspect_db.py` | Read-only Firestore inspector — document shape, observed ranges, every burst against the rules mirror, and the app's own listener query. **Run it first** whenever the app team says the parameters changed. |
 | `firebase/` | Reference copies of the Cloud Functions glue + Firestore indexes (see its README). |
 | `Makefile` / `tasks.ps1` | Task runners for the common validate/deploy commands (Linux / Windows). |
-| `requirements.txt` / `Dockerfile` | Pinned deps (incl. `torch==2.14.1`); CPU-only torch; JIT-compiles the fast EHVI kernel. |
+| `requirements.txt` / `Dockerfile` | Pinned deps (incl. `torch==2.15.0`); CPU-only torch; JIT-compiles the fast EHVI kernel. |
 | `.github/workflows/ci.yml` | CI: compile + the three test scripts on every push/PR. |
 | `analysis/` | R evaluation of the study data: `export_firestore.py` (Firestore → two tidy CSVs — one row per round, one row per round×cue) and `evaluate_mobo.R` (hypervolume, Pareto fronts, IGD+, APA reporting via `colleyRstats` + `moocore`). |
 | `AGENTS.md` | Short orientation for AI coding agents: ground rules, the deploy model, and the traps. |
@@ -694,9 +694,10 @@ uses `hasOnly`, so a sixth key is fatal):
 | `offDuration` | double | silence before the burst repeats, seconds | 0.01 – 2.0 |
 
 So the pulse **rate** is `pulseCount / onDuration` Hz and the cross-constraint is a
-120 Hz cap (confirmed by the app team, 2026-09-11 — every cue in their seed design
-sits at exactly 40, 60 or 120 Hz). `pulseCount` must be a genuine integer: a
-Python `float` lands in Firestore as a double and fails `pulseCount is int`.
+120 Hz cap (confirmed by the app team, 2026-09-11 — the baseline uses single-pulse
+clicks at 0.04/0.09 s, `turn` at 60 Hz, and sustained cues at 120 Hz). `pulseCount`
+must be a genuine integer: a Python `float` lands in Firestore as a double and
+fails `pulseCount is int`.
 
 ### The 14 cues
 
@@ -710,7 +711,7 @@ Python `float` lands in Firestore as a double and fails `pulseCount is int`.
 under-determined — a GP over 70 inputs fits 70 lengthscales from 17 points, so the
 posterior is the prior and `qLogNEHVI` degenerates into quasi-random search. The
 optimizer therefore searches four **integer JND knobs**, offsets from the app
-team's seed design (`space.SEED_DESIGN`, copied verbatim from the live doc):
+team's seed design (`space.SEED_DESIGN`, matching MultiNav's practice profiles):
 
 | Knob | Levels | One step | Applies to |
 |------|--------|----------|------------|
@@ -725,9 +726,9 @@ re-gridding absolute per-cue values does not (at low settings the 14 cues collap
 onto one intensity and the navigation signal is destroyed). Knobs all zero
 reproduces the seed design exactly, so the expert baseline is reachable and is the
 worst case, not a lucky draw. `offDuration` is held at its seed value; the current
-app restarts a burst while the finger remains on that element. Maximum-intensity
-defaults are for local practice only; remote candidates retain the expert seed
-and are played exactly as received.
+app restarts a burst while the finger remains on that element. `SEED_DESIGN`
+matches MultiNav's 14 practice profiles directly, and remote candidates are
+played exactly as received.
 
 The whole grid is 9 × 7 × 11 × 8 = **5,544 designs**; `tests/test_space.py` checks
 exhaustively that every one of them satisfies the local app rules and that the map is

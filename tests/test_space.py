@@ -90,11 +90,34 @@ def test_encode_decode_roundtrip():
 def test_anchor_reproduces_the_seed_design():
     # The app team's seed is the origin of the search space AND the study's
     # baseline arm; if this drifts, every knob vector means something else.
+    practice_baseline = {
+        "start":                {"intensity": 1.0,  "sharpness": 0.5,  "pulseCount": 1,   "onDuration": 0.04, "offDuration": 0.06},
+        "end":                  {"intensity": 1.0,  "sharpness": 0.5,  "pulseCount": 1,   "onDuration": 0.04, "offDuration": 0.06},
+        "onRoute":              {"intensity": 1.0,  "sharpness": 0.5,  "pulseCount": 120, "onDuration": 1.0,  "offDuration": 0.01},
+        "offRoute":             {"intensity": 0.5,  "sharpness": 0.5,  "pulseCount": 120, "onDuration": 1.0,  "offDuration": 0.01},
+        "onRouteIntersection":  {"intensity": 1.0,  "sharpness": 0.5,  "pulseCount": 1,   "onDuration": 0.04, "offDuration": 0.01},
+        "offRouteIntersection": {"intensity": 0.5,  "sharpness": 0.5,  "pulseCount": 1,   "onDuration": 0.04, "offDuration": 0.01},
+        "street":               {"intensity": 0.25, "sharpness": 0.5,  "pulseCount": 120, "onDuration": 1.0,  "offDuration": 0.01},
+        "onRouteSidewalk":      {"intensity": 1.0,  "sharpness": 0.5,  "pulseCount": 120, "onDuration": 1.0,  "offDuration": 0.01},
+        "offRouteSidewalk":     {"intensity": 0.5,  "sharpness": 0.5,  "pulseCount": 120, "onDuration": 1.0,  "offDuration": 0.01},
+        "onRouteCrosswalk":     {"intensity": 1.0,  "sharpness": 0.5,  "pulseCount": 120, "onDuration": 1.0,  "offDuration": 0.01},
+        "offRouteCrosswalk":    {"intensity": 0.5,  "sharpness": 0.5,  "pulseCount": 120, "onDuration": 1.0,  "offDuration": 0.01},
+        "intersectionCenter":   {"intensity": 1.0,  "sharpness": 0.5,  "pulseCount": 1,   "onDuration": 0.09, "offDuration": 0.01},
+        "landmark":             {"intensity": 1.0,  "sharpness": 0.5,  "pulseCount": 1,   "onDuration": 0.09, "offDuration": 0.01},
+        "turn":                 {"intensity": 0.25, "sharpness": 0.25, "pulseCount": 60,  "onDuration": 1.0,  "offDuration": 0.01},
+    }
+    assert space.SEED_DESIGN == practice_baseline
     assert space.expand(space.anchor()) == space.SEED_DESIGN
     assert space.rules_valid_haptics(space.SEED_DESIGN)
     assert set(space.SEED_DESIGN) == set(space.CUES) and len(space.CUES) == 14
     for burst in space.SEED_DESIGN.values():
         assert set(burst) == set(space.BURST_KEYS)
+    # An un-updated hand-seeded doc carrying the retired 2026-09-09 seed must
+    # never silently decode as the new baseline's anchor.
+    retired_seed = {**practice_baseline,
+                    "start": {"intensity": 0.75, "sharpness": 1.0, "pulseCount": 10,
+                              "onDuration": 0.25, "offDuration": 0.50}}
+    assert space.knobs_from_haptics(retired_seed) is None
 
 
 def test_every_reachable_design_is_legal_and_unique():
